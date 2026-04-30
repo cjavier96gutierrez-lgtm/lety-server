@@ -37,7 +37,7 @@ def get_user(db, user_id):
         }
     return db[user_id]
 
-# ================= HEALTH CHECK =================
+# ================= TEST =================
 @app.route("/test", methods=["GET"])
 def test():
     return jsonify({
@@ -45,12 +45,15 @@ def test():
         "message": "🧠 Lety Memory Server activo"
     })
 
-# ================= CHAT SAVE =================
+# ================= CHAT =================
 @app.route("/chat", methods=["POST"])
 def chat():
     data = request.json
-    user_id = data["user_id"]
-    message = data["message"]
+    user_id = data.get("user_id")
+    message = data.get("message")
+
+    if not user_id or not message:
+        return jsonify({"error": "faltan datos"}), 400
 
     db = load_db()
     user = get_user(db, user_id)
@@ -71,13 +74,15 @@ def chat():
 @app.route("/context", methods=["POST"])
 def context():
     data = request.json
-    user_id = data["user_id"]
+    user_id = data.get("user_id")
+
+    if not user_id:
+        return jsonify({"error": "faltan user_id"}), 400
 
     db = load_db()
     user = get_user(db, user_id)
 
     chat_id = user["active_chat"]
-
     history = user["chats"].get(chat_id, [])[-20:]
 
     return jsonify({
@@ -90,7 +95,10 @@ def context():
 @app.route("/update_state", methods=["POST"])
 def update_state():
     data = request.json
-    user_id = data["user_id"]
+    user_id = data.get("user_id")
+
+    if not user_id:
+        return jsonify({"error": "faltan user_id"}), 400
 
     db = load_db()
     user = get_user(db, user_id)
@@ -105,28 +113,14 @@ def update_state():
 
     return jsonify({"ok": True})
 
-# ================= SWITCH CHAT =================
-@app.route("/switch_chat", methods=["POST"])
-def switch_chat():
-    data = request.json
-    user_id = data["user_id"]
-    chat_id = data["chat_id"]
-
-    db = load_db()
-    user = get_user(db, user_id)
-
-    user["active_chat"] = chat_id
-    user["chats"].setdefault(chat_id, [])
-
-    save_db(db)
-
-    return jsonify({"ok": True})
-
 # ================= NEW CHAT =================
 @app.route("/new_chat", methods=["POST"])
 def new_chat():
     data = request.json
-    user_id = data["user_id"]
+    user_id = data.get("user_id")
+
+    if not user_id:
+        return jsonify({"error": "faltan user_id"}), 400
 
     db = load_db()
     user = get_user(db, user_id)
@@ -141,13 +135,34 @@ def new_chat():
 
     return jsonify({"chat_id": chat_id})
 
-# ================= RUN SERVER =================
+# ================= SWITCH CHAT =================
+@app.route("/switch_chat", methods=["POST"])
+def switch_chat():
+    data = request.json
+    user_id = data.get("user_id")
+    chat_id = data.get("chat_id")
+
+    if not user_id or not chat_id:
+        return jsonify({"error": "faltan datos"}), 400
+
+    db = load_db()
+    user = get_user(db, user_id)
+
+    user["active_chat"] = chat_id
+    user["chats"].setdefault(chat_id, [])
+
+    save_db(db)
+
+    return jsonify({"ok": True})
+
+# ================= RUN =================
 if __name__ == "__main__":
-    print("🧠 Lety Memory Server corriendo en http://127.0.0.1:8000")
-    print("🔎 Test: http://127.0.0.1:8000/test")
+    port = int(os.environ.get("PORT", 8000))
+
+    print("🧠 Lety Memory Server iniciando...")
 
     app.run(
-        host="127.0.0.1",
-        port=8000,
+        host="0.0.0.0",
+        port=port,
         debug=False
     )
